@@ -1,0 +1,36 @@
+site_name: CIRS Docs
+site_url: http://localhost:8001
+
+# <- WICHTIG: Markdown liegt jetzt in docs/src
+docs_dir: src
+site_dir: site
+
+theme:
+  name: material
+  language: de
+
+plugins:
+  - search
+  - autorefs
+  - mkdocstrings:
+      handlers:
+        python:
+          paths:
+            - /workspace/backend 
+
+markdown_extensions:
+  - admonition
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight
+
+nav:
+  - Übersicht: index.md
+  - Backend:
+      - Überblick: backend.md
+      - API (Module): api.md
+      - Datenbank: database.md
+  - Frontend: frontend.md
+  - Entwickeln: dev.md

@@ -1,0 +1,102 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: cirs
+      POSTGRES_USER: cirs
+      POSTGRES_PASSWORD: cirs
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  clamav:
+    image: clamav/clamav:stable
+    ports: ["3310:3310"]
+    restart: unless-stopped
+
+  backend:
+    image: python:3.11-slim
+    working_dir: /app
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PYTHONPATH: /app
+      CRIS_DB_URL: postgresql+psycopg2://cirs:cirs@db:5432/cirs
+      CRIS_JWT_SECRET: ${CRIS_JWT_SECRET:-CHANGE_ME_DEV_SECRET}
+      CRIS_SMTP_HOST: ${CRIS_SMTP_HOST:-}
+      CRIS_SMTP_PORT: ${CRIS_SMTP_PORT:-587}
+      CRIS_SMTP_USER: ${CRIS_SMTP_USER:-}
+      CRIS_SMTP_PASSWORD: ${CRIS_SMTP_PASSWORD:-}
+      CRIS_SMTP_STARTTLS: ${CRIS_SMTP_STARTTLS:-true}
+      CRIS_SMTP_FROM: ${CRIS_SMTP_FROM:-}
+      CRIS_MAX_UPLOAD_MB: ${CRIS_MAX_UPLOAD_MB:-10}
+      CRIS_CLAMAV_ENABLED: ${CRIS_CLAMAV_ENABLED:-true}
+      CRIS_CLAMAV_HOST: clamav
+      CRIS_CLAMAV_PORT: "3310"
+      CRIS_CLINIC_NAME: ${CRIS_CLINIC_NAME:-Klinikum Musterstadt}
+      CRIS_CLINIC_LOGO_PATH: /app/assets/logo.png
+      CRIS_CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      CRIS_ADMIN_EMAIL: ${CRIS_ADMIN_EMAIL:-admin@local}
+      CRIS_ADMIN_PASSWORD: ${CRIS_ADMIN_PASSWORD:-admin}
+    volumes:
+      - ./backend:/app
+      - ./assets:/app/assets:ro
+      - ./backend/uploads:/app/app/uploads
+      - dbdata:/app/data
+    depends_on:
+      - db
+      - clamav
+    command: >
+      sh -lc "
+        python -V &&
+        pip install --no-cache-dir -r requirements.txt &&
+        until alembic upgrade head; do
+          echo 'alembic failed, retrying in 2s...'; sleep 2;
+        done &&
+        exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+      "
+    ports: ["8000:8000"]
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: cirs-frontend
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    command: >
+      sh -lc 'if [ ! -d node_modules ]; then
+        npm ci --no-audit --no-fund;
+      fi && npm run dev -- --host 0.0.0.0 --port 5173'
+    ports: ["5173:5173"]
+    restart: unless-stopped
+  docs:
+    build:
+      context: .
+      dockerfile: docs/Dockerfile
+    working_dir: /workspace/docs
+    environment:
+      PYTHONPATH: /workspace/backend
+    volumes:
+      - ./docs:/workspace/docs
+      - ./backend:/workspace/backend:ro
+    command: mkdocs serve -a 0.0.0.0:8000
+    ports:
+      - "8001:8000"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+
+volumes:
+  pgdata:
+  dbdata:

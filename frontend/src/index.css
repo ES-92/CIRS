@@ -1,0 +1,21 @@
+:root { color-scheme: dark; }
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(1200px 800px at 10% -10%, rgba(122,162,247,0.12), transparent 60%),
+    radial-gradient(1000px 700px at 110% 10%, rgba(158,206,106,0.10), transparent 60%),
+    linear-gradient(180deg, #0f1115 0%, #0b0f14 100%);
+}
+
+.MuiPaper-root {
+  transition: transform .15s ease, box-shadow .2s ease, background-color .2s ease;
+}
+.MuiPaper-root:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 30px rgba(0,0,0,.0.35);
+}
